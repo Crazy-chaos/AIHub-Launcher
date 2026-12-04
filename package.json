@@ -69,6 +69,10 @@
       "build/icon.png",
       "package.json"
     ],
+    "asarUnpack": [
+      "build/icon.ico",
+      "build/icon.png"
+    ],
     "win": {
       "icon": "build/icon.ico",
       "target": [

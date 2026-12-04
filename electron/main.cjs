@@ -1,24 +1,28 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const http = require('node:http');
 const { pathToFileURL } = require('node:url');
 const { spawn } = require('node:child_process');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const SERVER_ENTRY = path.join(PROJECT_ROOT, 'server', 'index.mjs');
+const STORE_ENTRY = path.join(PROJECT_ROOT, 'server', 'store.mjs');
 const DIST_INDEX = path.join(PROJECT_ROOT, 'dist', 'index.html');
-const WINDOW_ICON = path.join(
-  PROJECT_ROOT,
-  'build',
-  process.platform === 'win32' ? 'icon.ico' : 'icon.png'
-);
 const SERVER_HOST = '127.0.0.1';
 const SERVER_PORT = Number(process.env.PORT) || 18765;
 const VITE_DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
 
+const APP_DATA_ROOT = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+const FALLBACK_CONFIG_PATH = path.join(APP_DATA_ROOT, 'AIHub-Launcher', 'config.json');
+
 let mainWindow = null;
+let tray = null;
+let isQuitting = false;
+let hasShownTrayBalloon = false;
 let embeddedServerStop = null;
+let embeddedGetSettings = null;
 let spawnedServerProc = null;
 
 // When explicitly launched on a non-default PORT (e.g. side-by-side testing),
@@ -34,11 +38,188 @@ if (!gotTheLock) {
   process.exit(0);
 }
 
-app.on('second-instance', () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
+function resolveIconPath(preferIco = process.platform === 'win32') {
+  const unpackedRoot = PROJECT_ROOT.replace(/app\.asar([\\/]?)$/i, 'app.asar.unpacked$1');
+  const names = preferIco ? ['icon.ico', 'icon.png'] : ['icon.png', 'icon.ico'];
+  const bases = [];
+
+  if (app.isPackaged) {
+    bases.push(path.join(unpackedRoot, 'build'));
+    if (process.resourcesPath) {
+      bases.push(path.join(process.resourcesPath, 'app.asar.unpacked', 'build'));
+    }
   }
+  bases.push(path.join(PROJECT_ROOT, 'build'));
+
+  for (const base of bases) {
+    for (const name of names) {
+      const candidate = path.join(base, name);
+      try {
+        if (fs.existsSync(candidate)) {
+          return candidate;
+        }
+      } catch {
+        // continue
+      }
+    }
+  }
+  return '';
+}
+
+function shouldCloseToTray() {
+  try {
+    if (typeof embeddedGetSettings === 'function') {
+      const settings = embeddedGetSettings();
+      if (settings && typeof settings.closeToTray === 'boolean') {
+        return settings.closeToTray;
+      }
+    }
+  } catch {
+    // fallback to disk config below
+  }
+
+  try {
+    if (fs.existsSync(FALLBACK_CONFIG_PATH)) {
+      const raw = JSON.parse(fs.readFileSync(FALLBACK_CONFIG_PATH, 'utf8'));
+      if (raw?.settings && typeof raw.settings.closeToTray === 'boolean') {
+        return raw.settings.closeToTray;
+      }
+    }
+  } catch {
+    // fallback to default true
+  }
+
+  return true;
+}
+
+function showAndFocusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    void createMainWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  if (!mainWindow.isVisible()) {
+    mainWindow.show();
+  }
+  mainWindow.focus();
+}
+
+function destroyTray() {
+  if (tray && !tray.isDestroyed()) {
+    try {
+      tray.destroy();
+    } catch {
+      // ignore
+    }
+  }
+  tray = null;
+}
+
+function quitApplication() {
+  isQuitting = true;
+  destroyTray();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.close();
+  }
+  app.quit();
+}
+
+function triggerQuickLaunch(appId, displayName) {
+  const payload = JSON.stringify({});
+  const req = http.request(
+    {
+      hostname: SERVER_HOST,
+      port: SERVER_PORT,
+      path: `/api/apps/${encodeURIComponent(appId)}/launch`,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(payload),
+      },
+      timeout: 5000,
+    },
+    (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          if (parsed && parsed.ok === false && tray && !tray.isDestroyed() && process.platform === 'win32') {
+            tray.displayBalloon({
+              iconType: 'warning',
+              title: `启动 ${displayName} 失败`,
+              content: parsed.message || '请打开 AIHub Launcher 检查软件路径配置。',
+            });
+          }
+        } catch {
+          // ignore non-json response
+        }
+      });
+    }
+  );
+  req.on('error', (err) => {
+    console.warn(`[AIHub Tray] Failed to launch ${appId}:`, err?.message || err);
+  });
+  req.on('timeout', () => req.destroy());
+  req.write(payload);
+  req.end();
+}
+
+function setupTray() {
+  if (tray && !tray.isDestroyed()) return tray;
+
+  const iconPath = resolveIconPath(true);
+  let trayImage = iconPath ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
+  if (trayImage.isEmpty()) {
+    const pngFallback = resolveIconPath(false);
+    if (pngFallback) {
+      trayImage = nativeImage.createFromPath(pngFallback);
+    }
+  }
+
+  tray = new Tray(trayImage);
+  tray.setToolTip('AIHub Launcher');
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: '显示主窗口',
+      click: () => showAndFocusMainWindow(),
+    },
+    { type: 'separator' },
+    {
+      label: '启动 Antigravity',
+      click: () => triggerQuickLaunch('antigravity', 'Antigravity'),
+    },
+    {
+      label: '启动 ChatGPT',
+      click: () => triggerQuickLaunch('chatgpt', 'ChatGPT'),
+    },
+    {
+      label: '启动 WorkBuddy',
+      click: () => triggerQuickLaunch('workbuddy', 'WorkBuddy'),
+    },
+    {
+      label: '启动 Qoder',
+      click: () => triggerQuickLaunch('qoder', 'Qoder'),
+    },
+    { type: 'separator' },
+    {
+      label: '退出 AIHub Launcher',
+      click: () => quitApplication(),
+    },
+  ]);
+
+  tray.setContextMenu(contextMenu);
+  tray.on('click', () => showAndFocusMainWindow());
+  tray.on('double-click', () => showAndFocusMainWindow());
+
+  return tray;
+}
+
+app.on('second-instance', () => {
+  showAndFocusMainWindow();
 });
 
 function checkHealth(port) {
@@ -80,7 +261,13 @@ async function ensureBackendRunning() {
   // Prefer importing the ESM server directly inside Electron's built-in Node runtime
   // (works seamlessly both in dev and when packaged inside app.asar with zero external node.exe required)
   try {
-    const serverMod = await import(pathToFileURL(SERVER_ENTRY).href);
+    const [serverMod, storeMod] = await Promise.all([
+      import(pathToFileURL(SERVER_ENTRY).href),
+      import(pathToFileURL(STORE_ENTRY).href).catch(() => null),
+    ]);
+    if (storeMod && typeof storeMod.getSettings === 'function') {
+      embeddedGetSettings = storeMod.getSettings;
+    }
     if (typeof serverMod.startServer === 'function') {
       await serverMod.startServer({ host: SERVER_HOST, port: SERVER_PORT });
       embeddedServerStop = serverMod.stopServer || null;
@@ -161,6 +348,10 @@ function registerIpcHandlers() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
   });
 
+  ipcMain.handle('window:quit', () => {
+    quitApplication();
+  });
+
   ipcMain.handle('window:is-maximized', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     return mainWindow.isMaximized();
@@ -203,8 +394,7 @@ function registerIpcHandlers() {
 
 async function createMainWindow() {
   const backendReady = await ensureBackendRunning();
-
-  const iconPath = fs.existsSync(WINDOW_ICON) ? WINDOW_ICON : undefined;
+  const iconPath = resolveIconPath(true);
 
   mainWindow = new BrowserWindow({
     width: 1240,
@@ -237,6 +427,31 @@ async function createMainWindow() {
     }
   });
 
+  mainWindow.on('close', (event) => {
+    if (!isQuitting && shouldCloseToTray()) {
+      event.preventDefault();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.hide();
+      }
+      if (!hasShownTrayBalloon && tray && !tray.isDestroyed() && process.platform === 'win32') {
+        hasShownTrayBalloon = true;
+        try {
+          tray.displayBalloon({
+            iconType: 'info',
+            title: 'AIHub Launcher',
+            content: '已最小化到系统托盘后台运行，点击右下角图标可恢复窗口，右键可彻底退出。',
+          });
+        } catch {
+          // ignore balloon failures on restricted Windows configs
+        }
+      }
+      return;
+    }
+
+    isQuitting = true;
+    destroyTray();
+  });
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) {
       shell.openExternal(url);
@@ -267,26 +482,30 @@ async function createMainWindow() {
 
 app.whenReady().then(async () => {
   registerIpcHandlers();
+  setupTray();
   await createMainWindow();
 
   app.on('activate', async () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      await createMainWindow();
-    }
+    showAndFocusMainWindow();
   });
 });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
+    isQuitting = true;
+    destroyTray();
     app.quit();
   }
 });
 
 app.on('before-quit', () => {
+  isQuitting = true;
+  destroyTray();
   void stopBackend();
 });
 
 app.on('will-quit', () => {
+  destroyTray();
   if (spawnedServerProc && !spawnedServerProc.killed) {
     try {
       spawnedServerProc.kill();

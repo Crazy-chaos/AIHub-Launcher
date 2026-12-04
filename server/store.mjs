@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = {
     defaultInstallMethod: 'auto',
   },
   autoRefreshSec: 5,
+  closeToTray: true,
 };
 
 /**
@@ -311,6 +312,8 @@ function deepMergeSettings(base, override) {
       override.autoRefreshSec <= 60
         ? Math.round(override.autoRefreshSec)
         : base.autoRefreshSec,
+    closeToTray:
+      typeof override?.closeToTray === 'boolean' ? override.closeToTray : base.closeToTray,
     ai: {
       provider:
         override?.ai?.provider === 'custom' || override?.ai?.provider === 'deepseek'

@@ -22,6 +22,7 @@ import { SettingsPage } from '@/pages/SettingsPage';
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'pcl-sky',
+  closeToTray: true,
   ai: {
     provider: 'deepseek',
     baseUrl: 'https://api.deepseek.com/v1',
@@ -379,6 +380,7 @@ export const App: React.FC = () => {
         onSelectTab={handleSelectTab}
         theme={settings.theme}
         onChangeTheme={handleChangeTheme}
+        closeToTray={settings.closeToTray ?? true}
         conflictCount={conflictCount}
         version={version}
       />

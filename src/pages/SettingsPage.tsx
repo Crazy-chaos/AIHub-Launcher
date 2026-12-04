@@ -7,6 +7,7 @@ import {
   EyeOff,
   GitBranch,
   Loader2,
+  Monitor,
   Palette,
   PlugZap,
   Save,
@@ -59,6 +60,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     settings.github.defaultInstallMethod
   );
   const [autoRefreshSec, setAutoRefreshSec] = useState<number>(settings.autoRefreshSec);
+  const [closeToTray, setCloseToTray] = useState<boolean>(settings.closeToTray ?? true);
+  const [savingTray, setSavingTray] = useState(false);
 
   const [savingAi, setSavingAi] = useState(false);
   const [savingGeneral, setSavingGeneral] = useState(false);
@@ -74,7 +77,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     setGithubToken(settings.github.token);
     setDefaultInstallMethod(settings.github.defaultInstallMethod);
     setAutoRefreshSec(settings.autoRefreshSec);
+    setCloseToTray(settings.closeToTray ?? true);
   }, [settings]);
+
+  const handleToggleCloseToTray = async () => {
+    const next = !closeToTray;
+    setCloseToTray(next);
+    setSavingTray(true);
+    try {
+      await onSaveSettings({ closeToTray: next });
+      onNotify(
+        'success',
+        next ? '已开启最小化到系统托盘' : '已关闭系统托盘驻留',
+        next
+          ? '点击右上角 × 将隐藏到任务栏右下角托盘继续运行'
+          : '点击右上角 × 将直接退出 AIHub Launcher'
+      );
+    } catch (err) {
+      setCloseToTray(!next);
+      onNotify('error', '保存托盘设置失败', err instanceof Error ? err.message : undefined);
+    } finally {
+      setSavingTray(false);
+    }
+  };
 
   const handleSelectProvider = (next: AiProviderPreset) => {
     setProvider(next);
@@ -141,6 +166,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           defaultInstallMethod,
         },
         autoRefreshSec,
+        closeToTray,
       });
       onNotify('success', 'GitHub 与常规设置已保存');
     } catch (err) {
@@ -243,7 +269,57 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </section>
 
-      {/* Section 2: DeepSeek / OpenAI-Compatible AI Settings */}
+      {/* Section 2: Window & Background Tray Behavior */}
+      <section className="card">
+        <div className="card-header">
+          <h2 className="card-title">
+            <Monitor size={16} style={{ color: 'var(--primary)' }} />
+            <span>窗口与后台运行</span>
+          </h2>
+          <span className={`badge ${closeToTray ? 'success' : ''}`}>
+            {closeToTray ? '已开启 · 托盘后台驻留' : '已关闭 · 点击 × 直接退出'}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+            padding: '12px 14px',
+            borderRadius: 12,
+            background: 'var(--bg-surface-soft)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>
+              关闭主窗口时最小化到系统托盘
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3 }}>
+              开启后点击右上角 × 会隐藏到右下角任务栏托盘继续后台运行；单击托盘图标恢复窗口，右键托盘图标可彻底退出。
+            </div>
+          </div>
+
+          <label className="switch-wrap" style={{ flexShrink: 0 }}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={closeToTray}
+              aria-label="关闭主窗口时最小化到系统托盘"
+              className={`switch-track ${closeToTray ? 'on' : ''}`}
+              disabled={savingTray}
+              onClick={handleToggleCloseToTray}
+            >
+              <span className="switch-thumb" />
+            </button>
+            <span style={{ minWidth: 42 }}>{closeToTray ? '已开启' : '已关闭'}</span>
+          </label>
+        </div>
+      </section>
+
+      {/* Section 3: DeepSeek / OpenAI-Compatible AI Settings */}
       <section className="card">
         <div className="card-header">
           <h2 className="card-title">

@@ -68,6 +68,7 @@ interface TitleBarProps {
   onSelectTab: (tab: NavTab) => void;
   theme: ThemeId;
   onChangeTheme: (theme: ThemeId) => void;
+  closeToTray?: boolean;
   conflictCount: number;
   version: string;
 }
@@ -77,6 +78,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onSelectTab,
   theme,
   onChangeTheme,
+  closeToTray = true,
   conflictCount,
   version,
 }) => {
@@ -188,8 +190,8 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             type="button"
             className="win-ctrl-btn close"
             onClick={handleClose}
-            title="关闭窗口"
-            aria-label="关闭窗口"
+            title={closeToTray ? '最小化到系统托盘' : '退出程序'}
+            aria-label={closeToTray ? '最小化到系统托盘' : '退出程序'}
           >
             <X size={15} />
           </button>

@@ -44,6 +44,11 @@
   - **黑曜石 (`obsidian-dark`)**：深色玻璃态暗夜护眼
   - **森雾青 (`forest-mint`)**：柔和松青护眼视感
 
+### 6. Windows 系统托盘后台常驻
+- **关闭最小化至托盘**：默认开启（`closeToTray: true`），点击主窗口右上角 `×` 自动隐藏到任务栏右下角系统托盘后台保留，随时秒开不重复加载。
+- **快捷托盘菜单**：单击/双击托盘图标立即恢复窗口；右键菜单支持一键快捷启动 **Antigravity / ChatGPT / WorkBuddy / Qoder** 或彻底退出程序。
+- **随时可切换**：可在 **「设置 → 窗口与后台运行」** 中随时开关「关闭主窗口时最小化到系统托盘」，修改即时生效无需重启。
+
 ---
 
 ## 快速开始
@@ -108,7 +113,7 @@ AIHub Launcher 采用轻量化的 **Electron 壳 + 嵌入式纯 Node.js 本地�
 ```text
 AIHub-Launcher/
 ├── electron/
-│   ├── main.cjs              # Electron 主进程：单实例锁、无边框窗口、嵌入式服务启动与 IPC
+│   ├── main.cjs              # Electron 主进程：单实例锁、无边框窗口、系统托盘、嵌入式服务启动与 IPC
 │   └── preload.cjs           # 受控 ContextBridge 桥接（contextIsolation: true）
 ├── server/
 │   ├── index.mjs             # 纯 Node.js 本地 HTTP 服务（仅绑定 127.0.0.1:18765）与静态托管

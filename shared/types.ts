@@ -38,6 +38,7 @@ export interface AppSettings {
   ai: AiSettings;
   github: GitHubSettings;
   autoRefreshSec: number;
+  closeToTray: boolean;
 }
 
 export interface SettingsPatch {
@@ -45,6 +46,7 @@ export interface SettingsPatch {
   ai?: Partial<AiSettings>;
   github?: Partial<GitHubSettings>;
   autoRefreshSec?: number;
+  closeToTray?: boolean;
 }
 
 export interface AppConfig {
@@ -355,6 +357,7 @@ export interface ElectronAPI {
   unmaximize: () => Promise<void>;
   toggleMaximize: () => Promise<boolean>;
   close: () => Promise<void>;
+  quitApp: () => Promise<void>;
   isMaximized: () => Promise<boolean>;
   onMaximizeChange: (cb: (maximized: boolean) => void) => () => void;
   openExternal: (url: string) => Promise<boolean>;

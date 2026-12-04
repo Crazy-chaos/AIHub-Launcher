@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   unmaximize: () => ipcRenderer.invoke('window:unmaximize'),
   toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
   close: () => ipcRenderer.invoke('window:close'),
+  quitApp: () => ipcRenderer.invoke('window:quit'),
   isMaximized: () => ipcRenderer.invoke('window:is-maximized'),
   onMaximizeChange: (callback) => {
     if (typeof callback !== 'function') return () => {};
