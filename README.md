@@ -49,7 +49,7 @@
 ## 快速开始
 
 ### 方式一：直接运行便携版 `.exe`（推荐）
-1. 前往本仓库的 **Releases** 页面，下载最新的 `AIHub-Launcher-<version>-Portable.exe`（Windows 10/11 64 位）。
+1. 前往本仓库的 [**Releases**](https://github.com/Crazy-chaos/AIHub-Launcher/releases) 页面，下载最新的 `AIHub-Launcher-<version>-Portable.exe`（Windows 10/11 64 位）。
 2. 双击直接运行，**无需预先安装 Node.js**。
 3. 首次启动会自动探测本机已安装的 AI 软件，并在 `%APPDATA%\AIHub-Launcher\config.json` 中保存你的个性化配置。
 
@@ -61,7 +61,7 @@
 
 ```powershell
 # 1. 克隆仓库
-git clone <your-repo-url>
+git clone https://github.com/Crazy-chaos/AIHub-Launcher.git
 cd AIHub-Launcher
 
 # 2. 安装依赖
