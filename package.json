@@ -1,0 +1,94 @@
+{
+  "name": "aihub-launcher",
+  "version": "1.0.0",
+  "description": "AIHub Launcher — Windows PCL2-style AI Desktop Launcher & Plugin Manager",
+  "license": "MIT",
+  "author": "AIHub Launcher Contributors",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aihub-launcher/aihub-launcher.git"
+  },
+  "keywords": [
+    "ai",
+    "launcher",
+    "electron",
+    "windows",
+    "plugins",
+    "antigravity",
+    "chatgpt",
+    "claude-code",
+    "deepseek"
+  ],
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev:server": "node server/index.mjs",
+    "dev:web": "vite",
+    "dev:electron": "electron .",
+    "generate:icon": "node scripts/generate-icon.mjs",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "server": "node server/index.mjs",
+    "start": "electron .",
+    "dist:portable": "npm run generate:icon && npm run build && electron-builder --win portable",
+    "dist": "npm run generate:icon && npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.2"
+  },
+  "build": {
+    "appId": "io.github.aihub-launcher",
+    "productName": "AIHub Launcher",
+    "copyright": "Copyright © 2026 AIHub Launcher Contributors",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "server/**/*",
+      "shared/**/*",
+      "build/icon.ico",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "AIHub-Launcher-${version}-Portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "AIHub-Launcher-${version}-Setup.exe"
+    }
+  }
+}
