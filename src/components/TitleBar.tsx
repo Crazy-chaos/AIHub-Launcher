@@ -12,7 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import type { ThemeId } from '@shared/types';
-import { AIHubMark } from './AppLogo';
+import { desktop, GITHUB_REPO_URL } from '@/api/client';
+import { AIHubMark, GitHubMark } from './AppLogo';
 
 export type NavTab = 'home' | 'market' | 'plugins' | 'ai' | 'settings';
 
@@ -157,6 +158,16 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       </nav>
 
       <div className="titlebar-right">
+        <button
+          type="button"
+          className="titlebar-tool-btn titlebar-icon-btn"
+          onClick={() => desktop.openExternal(GITHUB_REPO_URL)}
+          title={`GitHub 开源仓库：${GITHUB_REPO_URL}`}
+          aria-label={`打开 GitHub 开源仓库 ${GITHUB_REPO_URL}`}
+        >
+          <GitHubMark size={14} />
+        </button>
+
         <button
           type="button"
           className="titlebar-tool-btn"

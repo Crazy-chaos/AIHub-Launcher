@@ -205,6 +205,10 @@ export const api = {
   },
 };
 
+// Official open-source repository URLs
+export const GITHUB_REPO_URL = 'https://github.com/Crazy-chaos/AIHub-Launcher';
+export const GITHUB_RELEASES_URL = 'https://github.com/Crazy-chaos/AIHub-Launcher/releases';
+
 // Safe Electron bridge helpers (graceful no-op or fallback in browser preview)
 export const desktop = {
   isElectron(): boolean {

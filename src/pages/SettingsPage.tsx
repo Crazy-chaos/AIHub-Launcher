@@ -3,6 +3,9 @@ import {
   Bot,
   Check,
   CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
   Eye,
   EyeOff,
   GitBranch,
@@ -24,13 +27,14 @@ import type {
   SettingsPatch,
   ThemeId,
 } from '@shared/types';
-import { api } from '@/api/client';
-import { AppBadgeIcon } from '@/components/AppLogo';
+import { api, desktop, GITHUB_RELEASES_URL, GITHUB_REPO_URL } from '@/api/client';
+import { AIHubMark, AppBadgeIcon, GitHubMark } from '@/components/AppLogo';
 import { THEME_META } from '@/components/TitleBar';
 
 interface SettingsPageProps {
   settings: AppSettings;
   apps: AppWithStatus[];
+  version?: string;
   onSaveSettings: (patch: SettingsPatch) => Promise<void>;
   onChangeTheme: (theme: ThemeId) => Promise<void>;
   onEditApp: (app: AppWithStatus) => void;
@@ -42,6 +46,7 @@ const THEME_IDS: ThemeId[] = ['pcl-sky', 'warm-paper', 'obsidian-dark', 'forest-
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   settings,
   apps,
+  version = '1.0.0',
   onSaveSettings,
   onChangeTheme,
   onEditApp,
@@ -62,6 +67,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [autoRefreshSec, setAutoRefreshSec] = useState<number>(settings.autoRefreshSec);
   const [closeToTray, setCloseToTray] = useState<boolean>(settings.closeToTray ?? true);
   const [savingTray, setSavingTray] = useState(false);
+  const [copiedRepo, setCopiedRepo] = useState(false);
 
   const [savingAi, setSavingAi] = useState(false);
   const [savingGeneral, setSavingGeneral] = useState(false);
@@ -153,6 +159,28 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       onNotify('error', '连接测试异常', msg);
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleCopyRepoUrl = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(GITHUB_REPO_URL);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = GITHUB_REPO_URL;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopiedRepo(true);
+      onNotify('success', '已复制开源仓库地址', GITHUB_REPO_URL);
+      window.setTimeout(() => setCopiedRepo(false), 2000);
+    } catch {
+      onNotify('warning', '复制失败，请手动选中上方链接复制');
     }
   };
 
@@ -603,6 +631,87 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </button>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Section 5: About & Open Source Repository */}
+      <section className="card">
+        <div className="card-header">
+          <h2 className="card-title">
+            <GitHubMark size={16} />
+            <span>关于与开源仓库</span>
+          </h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span className="badge primary tabular">v{version}</span>
+            <span className="badge success">MIT License</span>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 12,
+                background: 'var(--primary-gradient)',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                boxShadow: 'var(--primary-shadow)',
+              }}
+            >
+              <AIHubMark size={22} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
+                AIHub Launcher v{version}
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 1 }}>
+                面向 Windows 桌面的开源 AI 启动台、GitHub 插件中心与 DeepSeek 智能管家，欢迎 Star、反馈建议或贡献代码。
+              </div>
+            </div>
+          </div>
+
+          <div className="app-path-box" style={{ padding: '10px 12px' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)', fontWeight: 600, flexShrink: 0 }}>
+              <GitHubMark size={14} />
+              <span>仓库地址：</span>
+            </span>
+            <button
+              type="button"
+              className="repo-url-link selectable"
+              onClick={() => desktop.openExternal(GITHUB_REPO_URL)}
+              title={`在浏览器中打开 ${GITHUB_REPO_URL}`}
+            >
+              {GITHUB_REPO_URL}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => desktop.openExternal(GITHUB_REPO_URL)}
+            >
+              <ExternalLink size={14} />
+              <span>打开仓库</span>
+            </button>
+            <button type="button" className="btn btn-sm" onClick={handleCopyRepoUrl}>
+              {copiedRepo ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
+              <span>{copiedRepo ? '已复制' : '复制地址'}</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => desktop.openExternal(GITHUB_RELEASES_URL)}
+            >
+              <Download size={14} />
+              <span>Releases 下载</span>
+            </button>
+          </div>
         </div>
       </section>
     </div>

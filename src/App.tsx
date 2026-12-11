@@ -513,6 +513,7 @@ export const App: React.FC = () => {
               <SettingsPage
                 settings={settings}
                 apps={apps}
+                version={version}
                 onSaveSettings={handleSaveSettings}
                 onChangeTheme={handleChangeTheme}
                 onEditApp={(app) => {
